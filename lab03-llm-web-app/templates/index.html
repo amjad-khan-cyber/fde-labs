@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab 03: Local LLM Chat</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --card: #fffdf8;
+      --ink: #1c1917;
+      --muted: #57534e;
+      --line: #e7e0d6;
+      --accent: #0f766e;
+      --you: #ecfdf5;
+      --bot: #f5f5f4;
+      --error: #9f1239;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header, main { max-width: 800px; margin: 0 auto; padding: 1rem 1.25rem; }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+    header p { margin: 0; color: var(--muted); }
+    .controls, #log, .composer {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+      padding: 0.9rem;
+      margin-bottom: 1rem;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      flex: 1;
+      min-width: 160px;
+    }
+    select, button, textarea { font: inherit; }
+    select, button, textarea {
+      padding: 0.5rem 0.7rem;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+    button.secondary { background: #44403c; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #log {
+      min-height: 320px;
+      max-height: 55vh;
+      overflow-y: auto;
+      padding: 1rem;
+    }
+    .msg { margin: 0 0 0.9rem; padding: 0.75rem 0.9rem; border-radius: 10px; white-space: pre-wrap; }
+    .msg.user { background: var(--you); }
+    .msg.assistant { background: var(--bot); }
+    .msg.error { background: #ffe4e6; color: var(--error); }
+    .msg .who { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.3rem; }
+    form.composer { display: flex; gap: 0.6rem; margin-top: 1rem; padding: 0.75rem; }
+    textarea { flex: 1; min-height: 70px; resize: vertical; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Lab 03: Local LLM Chat</h1>
+    <p>Pick a server, pick a model, and chat. Nothing leaves this laptop unless you add a remote server later.</p>
+  </header>
+  <main>
+    <div class="controls">
+      <label>Server
+        <select id="server"></select>
+      </label>
+      <label>Model
+        <select id="model"></select>
+      </label>
+      <button type="button" class="secondary" id="new-chat">New chat</button>
+      <label style="flex-basis: 100%;">System prompt
+        <textarea id="system" rows="3" placeholder="Optional. Tell the model how to behave, or leave this blank."></textarea>
+      </label>
+    </div>
+    <div id="log">
+      <div class="msg" id="empty">Choose a server and model, then type a message below.</div>
+    </div>
+    <form class="composer" id="form">
+      <textarea id="input" placeholder="Type a message..." required></textarea>
+   <label style="flex: 0 0 auto; min-width: 0;">Screenshot
+        <input type="file" id="image" accept="image/*">
+        <span id="image-note"></span>
+      </label>
+      <button type="submit" id="send">Send</button>
+    </form>
+  </main>
+  <script>
+    // The browser keeps the conversation history in this list and sends the
+    // whole list with every question, so the model can follow up.
+    let history = [];
+
+    const serverSelect = document.getElementById("server");
+    const modelSelect = document.getElementById("model");
+    const log = document.getElementById("log");
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const sendBtn = document.getElementById("send");
+
+    function addMessage(role, text, meta) {
+      const empty = document.getElementById("empty");
+      if (empty) empty.remove();
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      const who = document.createElement("div");
+      who.className = "who";
+      who.textContent = meta || (role === "user" ? "You" : "Assistant");
+      const body = document.createElement("div");
+      body.textContent = text;
+      div.append(who, body);
+      log.append(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    async function readJson(response) {
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        throw new Error(data.error || "The app could not complete that request.");
+      }
+      return data;
+    }
+
+    async function loadServers() {
+      const servers = await readJson(await fetch("/api/servers"));
+      serverSelect.innerHTML = "";
+      for (const server of servers) {
+        const option = document.createElement("option");
+        option.value = server.name;
+        option.textContent = server.name + " (" + server.engine + ")";
+        serverSelect.append(option);
+      }
+      await loadModels();
+    }
+
+    async function loadModels() {
+      modelSelect.innerHTML = "";
+      const name = serverSelect.value;
+      if (!name) return;
+      try {
+        const data = await readJson(
+          await fetch("/api/models?server=" + encodeURIComponent(name))
+        );
+        for (const model of data.models) {
+          const option = document.createElement("option");
+          option.value = model;
+          option.textContent = model;
+          if (model === "qwen2.5:3b") option.selected = true;
+          modelSelect.append(option);
+        }
+        if (!modelSelect.options.length) {
+          const option = document.createElement("option");
+          option.textContent = "No models found on this server";
+          option.value = "";
+          modelSelect.append(option);
+        }
+      } catch (error) {
+        const option = document.createElement("option");
+        option.textContent = "Could not load models";
+        option.value = "";
+        modelSelect.append(option);
+        addMessage("error", error.message, "Error");
+      }
+    }
+
+    serverSelect.addEventListener("change", loadModels);
+
+    // Screenshot support: we keep the picture as base64 text until you press Send.
+    let imageB64 = "";
+    const imageInput = document.getElementById("image");
+    const imageNote = document.getElementById("image-note");
+
+    function readImage(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        imageB64 = reader.result.split(",")[1];  // drop the "data:image/png;base64," start
+        imageNote.textContent = "Image attached";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function takeImage() {
+      const image = imageB64;
+      imageB64 = "";
+      imageInput.value = "";
+      imageNote.textContent = "";
+      return image;
+    }
+
+    imageInput.addEventListener("change", () => readImage(imageInput.files[0]));
+    document.addEventListener("paste", (event) => {
+      for (const item of event.clipboardData.items) {
+        if (item.type.startsWith("image/")) readImage(item.getAsFile());
+      }
+    });
+
+    document.getElementById("new-chat").addEventListener("click", () => {
+      history = [];
+      log.innerHTML = '<div class="msg" id="empty">New chat started. Previous messages were cleared.</div>';
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text || !modelSelect.value) return;
+      input.value = "";
+      addMessage("user", text, "You");
+      history.push({ role: "user", content: text });
+      sendBtn.disabled = true;
+      try {
+        const data = await readJson(await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            server: serverSelect.value,
+            model: modelSelect.value,
+            image: takeImage(),            
+            messages: history,
+      system: document.getElementById("system").value.trim(),
+          }),
+        }));
+        history.push({ role: "assistant", content: data.reply });
+        addMessage("assistant", data.reply, data.server + " · " + data.model);
+      } catch (error) {
+        history.pop();
+        addMessage("error", error.message, "Error");
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    });
+
+    loadServers().catch((error) => addMessage("error", error.message, "Error"));
+  </script>
+</body>
+</html>

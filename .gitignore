@@ -1,0 +1,13 @@
+# Virtual environments and Python cache
+.venv/
+__pycache__/
+*.pyc
+
+# Local secrets and logs
+.env
+*.log
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store

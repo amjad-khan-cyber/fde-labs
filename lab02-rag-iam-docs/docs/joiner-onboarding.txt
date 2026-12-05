@@ -1,0 +1,9 @@
+SAMPLE DATA FOR LAB USE ONLY. This is a fictional Northbridge Labs IAM runbook. It is not a real company policy.
+
+Create the new hire's account on the start date, or at most 2 days before the start date if the manager has already approved the request. Do not create accounts earlier than that.
+
+Add the new hire to the Active Directory group Contoso-Standard-Users and assign a Microsoft 365 E3 license. Also add them to the department group NWL-Dept-{department}.
+
+The manager must approve the request in a ServiceNow ticket of type JOINER-NEW before any license is assigned.
+
+The new hire must finish MFA enrollment within 24 hours of first login. If enrollment is not complete by then, the account is locked until helpdesk completes a verified enrollment.

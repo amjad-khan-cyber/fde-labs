@@ -1,0 +1,9 @@
+SAMPLE DATA FOR LAB USE ONLY. This is a fictional Northbridge Labs IAM runbook. It is not a real company policy.
+
+When HR submits a leaver notice, Identity must disable the person's account within 4 hours of HR notice. Do not wait for the manager to confirm before the disable step.
+
+Immediately after the account is disabled, revoke all active sign-in sessions and company VPN tokens so the person cannot stay signed in.
+
+Convert the person's mailbox to a shared mailbox for 30 days and give the manager access. After 30 days, delete the shared mailbox unless Legal has placed a hold.
+
+Collect the laptop and badge within 1 business day. Tag the ServiceNow ticket LEAVER-URGENT and close it only after the badge is returned or reported lost.
