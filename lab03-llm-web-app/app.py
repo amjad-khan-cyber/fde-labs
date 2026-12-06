@@ -77,6 +77,10 @@ def api_chat():
         return jsonify({"error": "Please choose a model first."}), 400
     if not messages:
         return jsonify({"error": "Please type a message first."}), 400
+    image = data.get("image", "")
+    if image:
+        # Ollama reads pictures from an "images" list on the newest user message.
+        messages[-1] = {**messages[-1], "images": [image]}
     system = data.get("system", "").strip()
     if system:
         # A system message tells the model how to behave for this chat.

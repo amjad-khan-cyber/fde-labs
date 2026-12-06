@@ -10,7 +10,7 @@ I work in IAM, Active Directory, and Entra ID, and I am teaching myself to build
 | [02 — RAG over IAM runbooks](lab02-rag-iam-docs) | Retrieval-augmented generation over short, fictional Northbridge Labs IAM runbooks. Documents are embedded with `nomic-embed-text`, ranked with cosine similarity written in plain Python (no vector database), and the answer cites the source files. |
 | [03 — Local LLM web app](lab03-llm-web-app) | A Flask page that can talk to more than one server and model (configured in `servers.json`). It includes a system prompt box, a screenshot attach control (file picker or Ctrl+V paste, with an "Image attached" note), and replies that keep line breaks. |
 
-Lab 03's browser already sends a screenshot with the chat request. `app.py` does not yet attach that image to the Ollama payload, so a vision model such as `qwen2.5vl:3b` will not see the picture until that last Python step is added. Text-only models (`qwen2.5:3b` and `qwen2.5:7b`) cannot read images.
+Screenshot questions work end to end: paste or attach an image, pick the vision model `qwen2.5vl:3b`, and `app.py` passes the picture to Ollama. Tested Dec 5, 2026: given a cat photo with no description, the model answered that it was a kitten. Text-only models (`qwen2.5:3b` and `qwen2.5:7b`) cannot read images.
 
 The Lab 02 runbooks are sample data for the lab, not real company policy.
 
@@ -31,7 +31,7 @@ The labs run on a laptop with an Intel Xeon W-10855M, 48 GB of RAM, and an NVIDI
 | `qwen2.5:3b` | Faster everyday chat |
 | `qwen2.5:7b` | Default chat model in Lab 01 and Lab 02 (better quality, slower first load) |
 | `nomic-embed-text` | Embeddings for Lab 02 retrieval |
-| `qwen2.5vl:3b` | Vision model intended for screenshot questions in Lab 03 |
+| `qwen2.5vl:3b` | Vision model that answers screenshot questions in Lab 03 |
 
 ## What I learned
 
